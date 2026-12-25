@@ -183,3 +183,47 @@ def test_cors_preflight_request():
     assert response.headers["access-control-allow-origin"] == origin
     assert "GET" in response.headers["access-control-allow-methods"]
     assert "X-API-Key" in response.headers["access-control-allow-headers"]
+
+def test_request_body_below_size_limit():
+    api_key = os.getenv("API_KEY")
+    response = client.post(
+        "/items",
+        headers={
+            "X-API-Key": api_key,
+            "Content-Type": "application/json"
+        },
+        content=b"x" * (1048576 - 1)
+    )
+
+    assert response.status_code == 422
+
+
+def test_request_body_at_size_limit():
+    api_key = os.getenv("API_KEY")
+    response = client.post(
+        "/items",
+        headers={
+            "X-API-Key": api_key,
+            "Content-Type": "application/json"
+        },
+        content=b"x" * 1048576
+    )
+
+    assert response.status_code == 422
+
+
+def test_request_body_exceeds_size_limit():
+    api_key = os.getenv("API_KEY")
+    response = client.post(
+        "/items",
+        headers={
+            "X-API-Key": api_key,
+            "Content-Type": "application/json"
+        },
+        content=b"x" * (1048576 + 1)
+    )
+
+    assert response.status_code == 413
+    assert response.json() == {
+        "detail": "Request body too large"
+    }
